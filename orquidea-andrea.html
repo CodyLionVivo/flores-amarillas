@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Orquídea Amarilla 3D — Para Andrea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#eaeefb;
+    --panel:#0d1220cc;
+    --accent:#ffd166;
+    --accent-2:#ffb703;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:Poppins,system-ui,Segoe UI,Arial; color:var(--ink);
+    background:
+      radial-gradient(1200px 800px at 80% -10%, #162042 0%, transparent 60%),
+      radial-gradient(1000px 700px at 10% 110%, #1b2548 0%, transparent 60%),
+      #0b1020;
+    overflow:hidden;
+  }
+  canvas{ position:fixed; inset:0; display:block }
+  .hud{
+    position:fixed; left:12px; bottom:12px; display:flex; gap:8px; z-index:10;
+  }
+  .btn{
+    border:0; padding:10px 12px; border-radius:12px; font-weight:700; cursor:pointer;
+    background:var(--accent); color:#2b1a00; box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .btn.secondary{ background:#243055; color:#d8e1ff; }
+
+  .message{
+    position:fixed; right:16px; top:16px; max-width:min(520px, 46vw);
+    background:var(--panel); backdrop-filter: blur(10px);
+    border:1px solid #ffffff22; border-radius:16px; padding:14px 16px; z-index:9;
+    box-shadow:0 20px 60px rgba(0,0,0,.45);
+    display:none;
+  }
+  .message h3{ margin:0 0 6px; font-size:clamp(16px, 2.4vw, 20px); color:var(--accent) }
+  .type{
+    font-size:clamp(14px, 2.2vw, 18px); line-height:1.6; white-space:pre-wrap; min-height:3lh;
+    border-right:2px solid var(--accent-2);
+    animation: caret .9s steps(1) infinite;
+  }
+  @keyframes caret{ 50%{ border-color: transparent } }
+
+  .audioWrap{
+    position:fixed; left:12px; top:12px; width:280px; aspect-ratio:16/9; z-index:10;
+    border-radius:12px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,.45); border:1px solid #ffffff22;
+  }
+  .audioWrap iframe{ width:100%; height:100%; border:0; background:#000 }
+  @media (max-width: 900px){
+    .audioWrap{ width:200px }
+    .message{ left:10px; right:10px; top:auto; bottom:10px; max-width:unset }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="view"></canvas>
+
+<section id="msg" class="message" aria-live="polite">
+  <h3>Para Andrea 💛</h3>
+  <div id="type" class="type"></div>
+</section>
+
+<div class="hud">
+  <button class="btn" id="soundBtn">🔊 Activar sonido</button>
+  <button class="btn secondary" id="reset">↺ Centrar</button>
+</div>
+
+<div class="audioWrap" title="Flores Amarillas — Floricienta">
+  <iframe id="ytPlayer"
+    src=""
+    allow="autoplay; encrypted-media; picture-in-picture; web-share"
+    loading="lazy"></iframe>
+</div>
+
+<!-- ✅ Import Map: resuelve "three" y "three/addons/*" a URLs reales -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.152.2/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.152.2/examples/jsm/"
+  }
+}
+</script>
+
+<!-- Tu app en módulos ES -->
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+/* ====== CONFIG ====== */
+const TEXTURE_URL = "./leon.png"; // 👈 pon aquí tu imagen
+const YT_VIDEO_ID = "S7gMzYqXIZc";
+const MSG_TEXT = "Gracias por formar parte de mi vida, tenerme paciencia, aguantar mis babosadas que cada vez son peores, no sabes lo mucho que te amo y pienso en ti. TE AMO ANDREA";
+
+/* ====== AUDIO ====== */
+const yt = document.getElementById("ytPlayer");
+yt.src = `https://www.youtube.com/embed/${YT_VIDEO_ID}?autoplay=1&mute=1&loop=1&playlist=${YT_VIDEO_ID}`;
+document.getElementById("soundBtn").addEventListener("click", ()=>{
+  const t = Date.now();
+  yt.src = `https://www.youtube.com/embed/${YT_VIDEO_ID}?autoplay=1&mute=0&loop=1&playlist=${YT_VIDEO_ID}&t=${t}`;
+});
+
+/* ====== RENDER ====== */
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1020);
+scene.fog = new THREE.Fog(0x0b1020, 24, 85);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(0, 2.8, 9);
+
+const hemi = new THREE.HemisphereLight(0xfff7cc, 0x0a0f22, 0.9);
+scene.add(hemi);
+const dir = new THREE.DirectionalLight(0xffe299, 1.1);
+dir.position.set(6, 8, 6);
+scene.add(dir);
+const rim = new THREE.DirectionalLight(0x80b4ff, 0.4);
+rim.position.set(-6, 2, -6);
+scene.add(rim);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 3;
+controls.maxDistance = 22;
+controls.target.set(0, 1.2, 0);
+
+/* ====== ORQUÍDEA ====== */
+const orchid = new THREE.Group();
+orchid.position.y = 0.6;
+scene.add(orchid);
+
+function makeCurvedPetal(w=2.6,h=3.2, depth=0.9, tex=null, tint=0xffea69){
+  const seg=80;
+  const geo = new THREE.PlaneGeometry(w, h, seg, seg);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), y=pos.getY(i);
+    const nx = x/(w/2), ny = y/(h/2);
+    let z = - ( (nx*nx)*0.6 + Math.pow(ny,4)*0.5 ) * depth;
+    z += Math.sin((1-Math.abs(nx))*Math.PI)*0.12;
+    const twist = 0.25;
+    const tx = x*Math.cos(twist*ny) - z*Math.sin(twist*ny);
+    const tz = x*Math.sin(twist*ny) + z*Math.cos(twist*ny);
+    pos.setXYZ(i, tx, y, tz);
+  }
+  pos.needsUpdate = true; geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: tint,
+    roughness: 0.55,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+    map: tex || null
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = false; mesh.receiveShadow = false;
+  return mesh;
+}
+function makeLip(tex=null){
+  const m = makeCurvedPetal(2.2, 1.6, 1.2, tex, 0xffc83d);
+  m.rotation.x = -0.9; m.position.set(0, 0.2, 0.55);
+  return m;
+}
+function buildOrchid(tex){
+  const top  = makeCurvedPetal(2.7,3.7,1.0,tex,0xfff07a); top.position.set(0, 2.0, 0.1); top.rotation.x = 0.35;
+  const left = makeCurvedPetal(2.8,3.2,0.9,tex); left.position.set(-2.1, 1.0, 0); left.rotation.y = 0.9; left.rotation.x = 0.2;
+  const right = left.clone(); right.position.x *= -1; right.rotation.y *= -1;
+  const botL = makeCurvedPetal(2.4,3.0,0.8,tex); botL.position.set(-1.2, 0.0, 0.2); botL.rotation.x = -0.4; botL.rotation.y = 0.35;
+  const botR = botL.clone(); botR.position.x *= -1; botR.rotation.y *= -1;
+  const lip  = makeLip(tex);
+
+  const stemGeo = new THREE.CapsuleGeometry(0.08, 3.8, 6, 12);
+  const stemMat = new THREE.MeshStandardMaterial({color:0x5da861, roughness:.8});
+  const stem = new THREE.Mesh(stemGeo, stemMat);
+  stem.rotation.z = 0.15; stem.position.set(0, -1.2, -0.3);
+
+  orchid.add(top,left,right,botL,botR,lip,stem);
+
+  orchid.traverse(o=>{
+    if(o.isMesh){
+      o.userData.final = o.position.clone();
+      o.userData.finalRot = o.rotation.clone();
+      o.position.add(new THREE.Vector3((Math.random()*2-1)*4,(Math.random()*2-1)*3,(Math.random()*2-1)*3));
+      o.rotation.set(o.rotation.x+(Math.random()*2-1)*1.2, o.rotation.y+(Math.random()*2-1)*1.2, o.rotation.z+(Math.random()*2-1)*1.2);
+      o.scale.setScalar(0.01);
+    }
+  });
+}
+
+function animateIn(){
+  const start = performance.now(), D = 1800;
+  function tick(now){
+    const t = Math.min(1,(now-start)/D), e = 1 - Math.pow(1-t,3);
+    orchid.traverse(o=>{
+      if(!o.isMesh) return;
+      const f=o.userData.final, r=o.userData.finalRot;
+      o.position.lerp(f,e);
+      o.rotation.x = THREE.MathUtils.lerp(o.rotation.x, r.x, e);
+      o.rotation.y = THREE.MathUtils.lerp(o.rotation.y, r.y, e);
+      o.rotation.z = THREE.MathUtils.lerp(o.rotation.z, r.z, e);
+      const s = THREE.MathUtils.lerp(0.01,1,e); o.scale.setScalar(s);
+    });
+    if(t<1) requestAnimationFrame(tick);
+    else setTimeout(showTypewriter, 3000);
+  }
+  requestAnimationFrame(tick);
+}
+
+function showTypewriter(){
+  const box = document.getElementById("msg");
+  const el = document.getElementById("type");
+  box.style.display = "block"; el.textContent="";
+  let i=0; const speed=28;
+  (function step(){
+    if(i<=MSG_TEXT.length){ el.textContent = MSG_TEXT.slice(0,i++); setTimeout(step,speed); }
+  })();
+}
+
+/* ====== RESIZE/LOOP ====== */
+function onResize(){
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', onResize);
+
+function loop(){ controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+loop();
+
+/* Cargar textura y construir */
+new THREE.TextureLoader().load(
+  TEXTURE_URL,
+  (tex)=>{
+    tex.encoding = THREE.sRGBEncoding;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.2, 1.2); tex.offset.set(0.1, 0.05);
+    buildOrchid(tex); animateIn();
+  },
+  undefined,
+  ()=>{
+    console.warn("No se pudo cargar 'leon.png'. Se usa color amarillo sin textura.");
+    buildOrchid(null); animateIn();
+  }
+);
+
+/* Reset */
+document.getElementById('reset').addEventListener('click', ()=>{
+  controls.reset(); camera.position.set(0,2.8,9); controls.target.set(0,1.2,0);
+});
+</script>
+</body>
+</html>
